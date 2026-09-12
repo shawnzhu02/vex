@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>vex ledger inspector</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --fg:#111; --muted:#666; --border:#ddd; --card:#f7f7f7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111; --fg:#eee; --muted:#999; --border:#333; --card:#1a1a1a; }
+  }
+  body { background:var(--bg); color:var(--fg); font:14px/1.4 -apple-system,Segoe UI,sans-serif; margin:0; padding:16px; }
+  h1 { font-size:16px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 16px; font-size:12px; }
+  input[type=file] { margin-bottom:16px; }
+  .workflow { border:1px solid var(--border); border-radius:8px; margin-bottom:16px; overflow:hidden; }
+  .workflow h2 { font-size:13px; margin:0; padding:8px 12px; background:var(--card); border-bottom:1px solid var(--border); }
+  .step { border-bottom:1px solid var(--border); }
+  .step:last-child { border-bottom:none; }
+  .step h3 { font-size:12px; margin:0; padding:6px 12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td { padding:4px 12px; border-top:1px solid var(--border); vertical-align:top; }
+  td.kind { white-space:nowrap; font-weight:600; }
+  td.data { color:var(--muted); word-break:break-word; }
+  .badge { display:inline-block; padding:1px 6px; border-radius:4px; font-size:11px; }
+  .k-INTENT,.k-DECISION { background:#2563eb22; color:#2563eb; }
+  .k-CALLED { background:#7c3aed22; color:#7c3aed; }
+  .k-ACKED { background:#0891b222; color:#0891b2; }
+  .k-CLASSIFIED { background:#d9770622; color:#d97706; }
+  .k-COMMITTED { background:#16a34a22; color:#16a34a; }
+  .k-BLOCKED { background:#dc262622; color:#dc2626; }
+  .k-COMPENSATED { background:#65a30d22; color:#65a30d; }
+  .k-REVOKED,.k-I3_VIOLATION { background:#be123c22; color:#be123c; }
+  #empty { color:var(--muted); }
+</style>
+</head>
+<body>
+<h1>vex ledger inspector</h1>
+<p class="sub">Evidence viewer only. Load a JSON dump produced by <code>python -m vex.inspector.dump &lt;ledger.db&gt;</code>.</p>
+<input type="file" id="file" accept="application/json">
+<div id="empty">No ledger loaded.</div>
+<div id="out"></div>
+<script>
+document.getElementById('file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => render(JSON.parse(reader.result));
+  reader.readAsText(f);
+});
+
+function render(events) {
+  document.getElementById('empty').hidden = true;
+  const byWorkflow = {};
+  for (const e of events) {
+    (byWorkflow[e.workflow_id] ??= []).push(e);
+  }
+  const out = document.getElementById('out');
+  out.innerHTML = '';
+  for (const [wfId, wfEvents] of Object.entries(byWorkflow)) {
+    const byStep = {};
+    for (const e of wfEvents) {
+      const key = e.step_index === null ? 'none' : e.step_index;
+      (byStep[key] ??= []).push(e);
+    }
+    const wfDiv = document.createElement('div');
+    wfDiv.className = 'workflow';
+    wfDiv.innerHTML = `<h2>${wfId}</h2>`;
+    for (const [stepIdx, stepEvents] of Object.entries(byStep)) {
+      const stepDiv = document.createElement('div');
+      stepDiv.className = 'step';
+      stepDiv.innerHTML = `<h3>step ${stepIdx}</h3>`;
+      const table = document.createElement('table');
+      for (const e of stepEvents) {
+        const tr = document.createElement('tr');
+        const t = new Date(e.ts * 1000).toISOString().split('T')[1].replace('Z','');
+        tr.innerHTML = `
+          <td>${t}</td>
+          <td class="kind"><span class="badge k-${e.kind}">${e.kind}</span></td>
+          <td class="data">${escapeHtml(JSON.stringify(e.data))}</td>`;
+        table.appendChild(tr);
+      }
+      stepDiv.appendChild(table);
+      wfDiv.appendChild(stepDiv);
+    }
+    out.appendChild(wfDiv);
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+</script>
+</body>
+</html>

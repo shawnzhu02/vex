@@ -1,0 +1,5 @@
+# Standard library only for the core (sqlite3, hashlib, json) -- these are
+# the two optional pieces:
+anthropic>=0.40.0   # only used if ANTHROPIC_API_KEY is set; agent.py falls
+                    # back to a deterministic offline stub otherwise
+pytest>=8.0.0       # for tests/ -- not required to run vex itself
